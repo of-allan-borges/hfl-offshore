@@ -624,6 +624,18 @@ def main() -> None:
         help="Tag específica do cenário (ex.: FedAvg_imbalanced_39_30_1_428956419_C5_K5_ef0).",
     )
     parser.add_argument(
+        "--start-index",
+        type=int,
+        default=1,
+        help="Índice numérico inicial dos arquivos PNG (padrão: 1 -> 01, 02, 03).",
+    )
+    parser.add_argument(
+        "--file-prefix",
+        type=str,
+        default="",
+        help="Prefixo opcional após o índice (ex.: 'non_iid_' -> 04_non_iid_...).",
+    )
+    parser.add_argument(
         "--num-supernodes",
         type=int,
         default=55,
@@ -645,9 +657,11 @@ def main() -> None:
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    p1 = args.output_dir / "01_hfl_clusters_vs_global.png"
-    p2 = args.output_dir / "02_fl_vs_hfl_desempenho.png"
-    p3 = args.output_dir / "03_fl_vs_hfl_comunicacao_satelite.png"
+    idx = args.start_index
+    pref = args.file_prefix
+    p1 = args.output_dir / f"{idx:02d}_{pref}hfl_clusters_vs_global.png"
+    p2 = args.output_dir / f"{idx + 1:02d}_{pref}fl_vs_hfl_desempenho.png"
+    p3 = args.output_dir / f"{idx + 2:02d}_{pref}fl_vs_hfl_comunicacao_satelite.png"
 
     comm = compute_communication_totals(
         fl_train=fl_train,
