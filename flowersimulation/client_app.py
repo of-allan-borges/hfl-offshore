@@ -29,15 +29,18 @@ def train(msg: Message, context: Context):
 
     run_seed = context.run_config["seed"]
     partition_id = context.node_config["partition-id"]
-    local_seed = run_seed + partition_id 
+    base_seed = run_seed + partition_id
+    config_record = msg.content["config"] if "config" in msg.content else {}
+    round_step = int(config_record.get("server-round", 0))
+    local_seed = base_seed + round_step * 1000
     
-    # 2. Apply seed before any random operation
+    # 2. Apply seed before any random operation (varies per round to avoid locked failure)
     set_all_seeds(local_seed)
 
-    failure_rate = context.run_config["failure-rate"]
+    edge_failure_rate = float(context.run_config["edge-failure-rate"])
 
-    # Probabilistic failure rate definition (failure_rate for True, 1 - failure_rate for False)
-    failure = np.random.choice([True, False], p=[failure_rate, 1-failure_rate])
+    # Probabilistic failure rate definition (edge_failure_rate for True, 1 - edge_failure_rate for False)
+    failure = np.random.choice([True, False], p=[edge_failure_rate, 1 - edge_failure_rate])
     if failure:
         warnings.warn("Simulated failure on this client during training.")
         raise RuntimeError("Simulated client failure during training.")
@@ -45,7 +48,7 @@ def train(msg: Message, context: Context):
     # 1) Build model using current run_config
     penalty = context.run_config["penalty"]
     local_epochs = context.run_config["local-epochs"]
-    model = create_log_reg_and_instantiate_parameters(penalty, max_iter_per_round=local_epochs, seed=local_seed)
+    model = create_log_reg_and_instantiate_parameters(penalty, max_iter_per_round=local_epochs, seed=base_seed)
 
     # 2) Apply global parameters received from the server
     incoming_arrays_record = msg.content["arrays"]
@@ -58,7 +61,7 @@ def train(msg: Message, context: Context):
     dataset_name = context.run_config["dataset-name"]
     num_partitions = context.node_config["num-partitions"]
     iid = context.run_config["iid"]
-    X_train, y_train, _, _ = load_data_ai4i(partition_id, num_partitions, data_path=dataset_name, iid=iid, seed=local_seed)
+    X_train, y_train, _, _ = load_data_ai4i(partition_id, num_partitions, data_path=dataset_name, iid=iid, seed=base_seed)
 
     # 4) Fit locally
     # --- START OF FIX ---
